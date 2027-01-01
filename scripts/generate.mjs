@@ -1,5 +1,8 @@
 import fs from "node:fs";
-let html=fs.readFileSync("worker/page.html","utf8").replace("</style>",()=>fs.readFileSync("worker/design.css","utf8")+"</style>").replace("/*CLIENT*/",()=>["visuals","dashboard","review","client"].map(n=>fs.readFileSync("worker/"+n+".js","utf8")).join("\n").replace(/<\/script/gi,"<\\/script"));
-const backend=fs.readFileSync("worker/academic.js","utf8")+"\n"+fs.readFileSync("worker/backend.js","utf8");
-const entry=backend+"\nconst PAGE="+JSON.stringify(html)+";\nexport default {async fetch(request,env){const url=new URL(request.url);try{if(url.pathname.startsWith('/api/'))return await runApi(request,env);if(request.method!=='GET'&&request.method!=='HEAD')return json({error:'Method not allowed.'},405);return new Response(PAGE,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'same-origin'}})}catch(err){console.error('TRACE API error',err?.name);return json({error:'Workspace request failed. Please retry.'},500)}}};\n";
+import {gzipSync} from "node:zlib";
+const read=name=>fs.readFileSync('worker/'+name,'utf8');
+const html=read("page.html").replace("</style>",()=>read("design.css")+read("editors.css")+"</style>").replace("/*CLIENT*/",()=>["visuals","dashboard","review","imports","editors","client"].map(n=>read(n+".js")).join("\n").replace(/<\/script/gi,"<\\/script"));
+const backend=read("academic.js")+"\n"+read("backend.js");
+const reader=Object.fromEntries(["pdf.min.mjs","pdf.worker.min.mjs","LICENSE"].map(file=>["/reader/"+file,gzipSync(read("vendor/"+file)).toString("base64")]));
+const entry=backend+"\nconst PAGE="+JSON.stringify(html)+";\nconst reader="+JSON.stringify(reader)+";\n"+read("routes.js");
 fs.writeFileSync("worker/index.js",entry);

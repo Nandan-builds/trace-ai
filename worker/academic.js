@@ -66,7 +66,7 @@ function structuredNotes(t,mode){
  return sections.slice(0,25).map(s=>({heading:s.heading,items:s.items.slice(0,mode==="Chapter-wise"?3:6)}));
 }
 function validateReview(payload,body){
- if(payload.type==="detector"&&body.review){
+ if(["detector","checker"].includes(payload.type)&&body.review){
  const {source,passage,decision}=body.review;
  if(!Number.isInteger(source)||!Number.isInteger(passage)||!["Needs review","Attribution present","Citation needed","Common wording","Dismissed"].includes(decision))return false;
  const e=payload.sources[source]?.evidence?.[passage];if(!e)return false;

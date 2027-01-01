@@ -1,0 +1,54 @@
+.editgrid{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:20px;align-items:start}
+.reportstack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.editgrid h2,#modal-result h2{font-size:1.1rem;letter-spacing:-.025em}
+.editgrid h3,#modal-result h3{font-size:.98rem;margin:17px 0 9px}
+.editor #maintext,#annotated{width:100%;border:none;padding:2px 1px;min-height:220px;height:clamp(252px,38vh,485px);font-size:1rem;line-height:1.85;overflow-wrap:anywhere;background:transparent;border-radius:0;resize:vertical}
+.editor #maintext:focus{box-shadow:none}
+#annotated{white-space:pre-wrap;overflow:auto}
+.marked{text-decoration-line:underline;text-decoration-color:var(--signal);text-decoration-thickness:3px;text-underline-offset:4px;text-decoration-skip-ink:none}
+.high{--signal:#f04650}.medium{--signal:#fa8621}.low{--signal:#ecc51b}
+.marked:hover{background:color-mix(in srgb,var(--signal) 13%,transparent)}
+.modebar,.editorfooter{border-top:1px solid var(--border);padding:15px 0;gap:10px}
+.modebar{display:flex;align-items:center;justify-content:space-between;font-size:.87rem;font-weight:600}
+.modebar #mode{max-width:60%;font-weight:400}
+.editorfooter .btn{padding-inline:22px;min-height:42px}
+.editorfooter small{font-size:.9rem;font-variant-numeric:tabular-nums}
+.editor>.textbtn{display:flex;gap:8px;align-items:center;margin:auto}
+.editor>.textbtn .ico{width:17px}
+.drop{position:relative;padding:16px 10px;gap:4px}
+.drop input[type=file]{position:absolute;width:100%;height:100%;display:block;inset:0;opacity:0;cursor:pointer}
+.drop:focus-within{outline:2px solid var(--primary)}
+.filestatus{display:block;margin:-4px 0 14px;overflow-wrap:anywhere}
+.filestatus:empty{display:none}
+.awaiting{text-align:center;max-width:350px;padding:60px 6px;margin:auto;color:var(--sub);font-size:.95rem;line-height:1.65}
+.awaiting .emptyicon{margin:0 auto 15px;background:var(--card-soft);color:var(--card-fg)}
+.signalkey,.signalrow,.signalkey span,.signalrow span{display:flex;align-items:center;gap:9px}
+.signalkey{justify-content:center;gap:18px;margin-top:24px;font-size:.83rem}
+.signalkey i,.signalrow i{display:inline-block;background:var(--signal);width:17px;height:4px;border-radius:5px}
+.signalrow{display:grid;grid-template-columns:1fr 1fr auto;font-size:.89rem;padding:13px 0;border-bottom:1px solid var(--border);font-weight:550}
+.signalrow small{font-size:.82rem;font-weight:400}
+.scored,.matchbox{padding:19px 16px;background:var(--shade);margin:18px 0 22px;border-radius:14px;font-size:.92rem}
+.scored{display:flex;align-items:center;gap:18px}
+.gauge{width:43%;max-width:175px;flex-shrink:0}
+.scored strong{font-size:1rem}
+.scored p,.explanation,.reason p,.comparewith .muted{color:var(--sub);font-size:.87rem;line-height:1.55;margin-top:6px}
+.explanation,.revised,.markedtext{margin:15px 0}
+.reportbuttons{margin-top:18px}
+.reason,.comparison{font-size:.86rem;line-height:1.6;overflow-wrap:anywhere}
+.reason summary,.comparison summary{cursor:pointer;color:var(--primary);font-weight:600}
+.matchbox strong{font-size:2.1rem;line-height:1.2}
+.matchtrack{margin:12px 0;height:9px;background:var(--border);border-radius:12px;overflow:hidden}
+.matchtrack div{height:100%;border-radius:inherit}
+.matchbox span{color:var(--sub);font-size:.84rem}
+.matchpair{padding:12px 0 2px;margin-top:12px;border-top:1px solid var(--border)}
+.matchpair p{margin-bottom:8px}
+.matchpair small{font-weight:600}
+.comparison .reviewer label{flex-wrap:wrap}
+.comparison select,.editor select{max-width:100%}
+.comparewith textarea{min-height:88px;font-size:.9rem;margin-top:12px}
+.comparewith input.full{width:100%;margin:2px 0 5px}
+.comparewith .check{padding:12px 0;font-size:.86rem}
+.reportpanel:has(.matchbox),.reportpanel:has(.note){order:-1}
+.reportpanel{scroll-margin-top:92px}
+@media(max-width:1020px){.editgrid{grid-template-columns:1fr}.awaiting{padding:22px 5px}.editor #maintext,#annotated{height:250px}}
+@media(max-width:470px){.signalrow{font-size:.8rem}.signalrow small{font-size:.75rem}.scored{gap:10px;padding:14px 10px}.editorfooter .btn{padding-inline:12px}.scored strong{font-size:.91rem}.scored p{font-size:.8rem}.signalkey{gap:10px}.matchbox span{font-size:.77rem}}

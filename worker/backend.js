@@ -7,53 +7,58 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:
 const clean=(s,n=100000)=>String(s??"").trim().slice(0,n);
 const count=t=>words(t).length;
 const normal=t=>words(t).join(" ");
-const overlap=(a,b)=>{
- const aw=words(a),bw=words(b),n=5;
- const set=new Set();for(let i=0;i<=bw.length-n;i++)set.add(bw.slice(i,i+n).join(" "));
- const hits=new Set();for(let i=0;i<=aw.length-n;i++)if(set.has(aw.slice(i,i+n).join(" ")))for(let j=i;j<i+n;j++)hits.add(j);
- if(aw.length&&aw.length<n&&normal(a)===normal(b))aw.forEach((_,i)=>hits.add(i));
- return aw.length?Math.round(100*hits.size/aw.length):0;
-};
-const cosine=(a,b)=>{
- const x=Object.create(null),y=Object.create(null);for(const w of words(a))x[w]=(x[w]||0)+1;for(const w of words(b))y[w]=(y[w]||0)+1;
- let dot=0,xx=0,yy=0;for(const k of Object.keys(x)){dot+=x[k]*(y[k]||0);xx+=x[k]**2}for(const v of Object.values(y))yy+=v*v;
- return xx&&yy?Math.round(100*dot/Math.sqrt(xx*yy)):0;
-};
+// Define the score as coverage so every percentage can be traced to visible passages.
+function detectStyle(text){
+ const rows=text.split(/(?<=[.!?。！？])(?=\s)|(?<=\n)(?=\S)/u).filter(Boolean).map(part=>{
+  const tokens=words(part);
+  return {part,n:tokens.length,opening:tokens.slice(0,2).join(" ")};
+ });
+ const starts=new Map();
+ for(const {n,opening} of rows)if(n>=5)starts.set(opening,(starts.get(opening)||0)+1);
+ const levels={high:{words:0,count:0},medium:{words:0,count:0},low:{words:0,count:0}};
+ const fragments=rows.map(({part,n,opening},i)=>{
+  let flags=0;
+  if(n>=5){
+   if(/\b(furthermore|moreover|in conclusion|in summary|in today's|in the realm of|it is (?:important|essential|crucial) to (?:note|recognize|understand)|delve into|plays? a (?:pivotal|crucial|vital) role|ever[- ]evolving|a wide range of|a testament to|seamlessly integrates?|paves? the way|cannot be overstated)\b/i.test(part))flags|=1;
+   if(starts.get(opening)>=2)flags|=2;
+   if(/,\s*[^,]{1,90},\s*(?:and|or|as well as)\s|\bnot only\b.{1,160}\bbut also\b/i.test(part))flags|=4;
+   if(n>=10&&[i-2,i-1,i].some(j=>j>=0&&j+2<rows.length&&[j,j+1,j+2].every(x=>Math.abs(n-rows[x].n)<=2)))flags|=8;
+  }
+  const level=flags===0?"low":(flags&(flags-1))?"high":"medium";
+  if(n){levels[level].words+=n;levels[level].count++}
+  return [part,flags];
+ });
+ const total=count(text),signal=levels.high.words+levels.medium.words;
+ return {type:"detector",analysis:"style",words:total,levels,fragments,score:total>=5?Math.round(signal*100/total):null,
+ notes:"The AI pattern score measures the share of words in sentences with medium or high signals. These rules look for stock phrases, repeated openings, parallel lists and similar sentence lengths. They cannot establish who wrote the text.",timestamp:now()};
+}
+// Compare normalized runs of at least five words, counting each submitted word once.
+// Separate passage windows keep long paragraphs and large libraries bounded.
 function investigate(text,sources){
- const out=[];const ts=sentences(text).slice(0,250);const covered=new Set();
+ const submitted=[...text.matchAll(/[\p{L}\p{N}]+/gu)],aw=submitted.map(m=>m[0].toLowerCase()),hit=new Set(),out=[];
+ const span=(s,tokens,start,stop)=>s.slice(tokens[start].index,tokens[stop-1].index+tokens[stop-1][0].length);
  for(const src of sources){
-  const ss=sentences(src.content).slice(0,500);const evidence=[];const index=new Map();ss.forEach((s,i)=>uniq(words(s)).forEach(w=>{if(w.length<2)return;let a=index.get(w)||[];a.push(i);index.set(w,a)}));
-  ts.forEach((s,i)=>{let top=null;const candidates=new Map();for(const w of uniq(words(s))){for(const j of index.get(w)||[])candidates.set(j,(candidates.get(j)||0)+1)}const relevant=[...candidates].sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>ss[x[0]]);for(const other of relevant){const exact=overlap(s,other),lexical=cosine(s,other);if(count(s)<4||count(other)<4)continue;const score=Math.max(exact,lexical);if(!top||score>top.score)top={passage:s,sourcePassage:other,exact,lexical,score,index:i};}
-  if(top&&(top.exact>=35||top.lexical>=70)){evidence.push(top);if(top.exact>=35)covered.add(i)}});
-  const direct=overlap(text,src.content),lexical=cosine(text,src.content);
-  out.push({title:src.name,direct,lexical,evidence:evidence.slice(0,30),sourceId:src.id||null,url:src.url||null,access:src.access||"User-provided text"});
+  const tokens=[...src.content.matchAll(/[\p{L}\p{N}]+/gu)],sw=tokens.map(m=>m[0].toLowerCase());
+  const index=new Map(),evidence=[],local=new Set();
+  for(let j=0;j+5<=sw.length;j++)index.set(sw.slice(j,j+5).join(" "),j);
+  let runs=0;
+  for(let i=0;i+5<=aw.length;){
+   const j=index.get(aw.slice(i,i+5).join(" "));
+   if(j===undefined){i++;continue}
+   let n=5;while(i+n<aw.length&&aw[i+n]===sw[j+n])n++;
+   for(let k=i;k<i+n;k++){hit.add(k);local.add(k)}
+   runs++;
+   if(evidence.length<10){
+    const shown=Math.min(n,48);
+    evidence.push({index:i,exact:100,matched:n,passage:span(text,submitted,i,i+shown).slice(0,650),sourcePassage:span(src.content,tokens,Math.max(0,j-4),Math.min(sw.length,j+shown+4)).slice(0,750)});
+   }
+   i+=n-4;
+  }
+  out.push({title:src.name,matched:local.size,direct:Math.round(100*local.size/aw.length),runs,evidence,sourceId:src.id||null,url:src.url||null,access:src.access||(src.id?"Saved document":"Pasted text")});
  }
- const lengths=ts.map(count);const mean=lengths.reduce((s,x)=>s+x,0)/(lengths.length||1),sd=Math.sqrt(lengths.reduce((s,x)=>s+(x-mean)**2,0)/(lengths.length||1));
- // Aggregate direct coverage with union of five-word shingles across all supplied sources.
- const bw=new Set();for(const src of sources){const w=words(src.content);for(let i=0;i<=w.length-5;i++)bw.add(w.slice(i,i+5).join(" "))}
- const aw=words(text),hit=new Set();for(let i=0;i<=aw.length-5;i++)if(bw.has(aw.slice(i,i+5).join(" ")))for(let j=i;j<i+5;j++)hit.add(j);
- const direct=aw.length<5?Math.max(0,...out.map(o=>o.direct)):Math.round(100*hit.size/aw.length);
- return {type:"detector",words:count(text),sentences:ts.length,direct:sources.length?direct:null,lexical:sources.length?Math.max(...out.map(o=>o.lexical)):null,sources:out,pattern:{mean:Math.round(mean*10)/10,variation:Math.round(sd*10)/10,vocabulary:aw.length?Math.round(100*new Set(aw).size/aw.length):0},coverage:sources.length+" text source(s) compared. Passage evidence is limited to the first 250 submitted sentences and first 500 source sentences, with up to 12 lexical candidates per passage. No web-wide index or embedding model is connected.",notes:"Similarity is not plagiarism. Lexical similarity is word-frequency overlap, not semantic meaning or probability of misconduct. Writing patterns are descriptive only, not evidence of AI authorship.",timestamp:now()};
-}
-function integrity(t){
- const flags=[];const add=(label,n)=>{if(n)flags.push({label,count:n})};
- add("Invisible or directional Unicode characters",(t.match(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g)||[]).length);
- add("Unusual spacing (3+ consecutive spaces)",(t.match(/ {3,}/g)||[]).length);
- add("Repeated character sequences",(t.match(/(.)\1{4,}/g)||[]).length);
- add("Mixed Latin and Cyrillic characters in words",(t.match(/\b(?=[A-Za-zА-Яа-я]*[A-Za-z])(?=[A-Za-zА-Яа-я]*[А-Яа-я])[A-Za-zА-Яа-я]+\b/g)||[]).length);
- return flags;
-}
-async function checker(t,mode){
- const style=["APA","Harvard","Chicago","IEEE","MLA"].includes(mode)?mode:"APA";
- const found=t.match(/10\.\d{4,9}\/[-._;()/:A-Z0-9]+/gi)||[];
- const dois=uniq(found.map(x=>x.replace(/[.,;)]+$/,"").toLowerCase())).slice(0,12);
- const citations=await Promise.all(dois.map(async doi=>{
- let base={doi,url:"https://doi.org/"+doi,status:"Unverified",title:"",authors:"",year:"",journal:"",note:"Check requires access to Crossref; claim support has not been assessed."};
- try{const r=await fetch("https://api.crossref.org/works/"+encodeURIComponent(doi),{headers:{accept:"application/json"},signal:AbortSignal.timeout(6500)});if(r.status===404)return {...base,status:"Not found in Crossref",note:"Not found in Crossref; this does not establish that the DOI is invalid."};if(!r.ok)return base;
- const m=(await r.json()).message;return {...base,status:"Metadata found",title:m.title?.[0]||"",authors:(m.author||[]).map(a=>[a.given,a.family].filter(Boolean).join(" ")).join(", "),year:m.published?.["date-parts"]?.[0]?.[0]||"",journal:m["container-title"]?.[0]||"",note:"Crossref metadata found. Full-text accessibility and citation-claim alignment not verified."}}catch{return base}
- }));
- for(const c of citations)c.formatted=formatReference(c,style);
- return {type:"checker",words:count(t),audit:references(t,style),citations,duplicates:found.length-uniq(found.map(x=>x.replace(/[.,;)]+$/,"").toLowerCase())).length,flags:integrity(t),timestamp:now(),notes:"Checks cover DOI metadata and text integrity. Citation claim alignment, OCR, and full-text source relationships require configured models and accessible research material."};
+ return {type:"checker",analysis:"similarity",words:aw.length,matched:hit.size,direct:out.length?Math.round(100*hit.size/aw.length):null,sources:out.sort((a,b)=>b.matched-a.matched),
+ coverage:"Compared only the listed sources. Up to 10 excerpts per source are shown.",
+ notes:"The percentage counts words in matching sequences of five or more words. Overlapping matches count once. Review the context before drawing conclusions about plagiarism.",timestamp:now()};
 }
 function improve(t,mode){
  let out=t.replace(/[ \t]+/g," ").replace(/ +([,.;:!?])/g,"$1").replace(/([,;:!?])(?=[A-Za-z])/g,"$1 ").replace(/\b(\w+)\s+\1\b/gi,"$1").replace(/\bi\b/g,"I").replace(/(^|[.!?]\s+)([a-z])/g,(_,a,b)=>a+b.toUpperCase());
@@ -70,7 +75,7 @@ function improve(t,mode){
  const originalCites=t.match(/\([^\n)]*\b\d{4}[a-z]?\b[^\n)]*\)|\[\d+(?:[,-]\s*\d+)*\]|10\.\d{4,9}\/[^\s]+/g)||[];
  // If a heuristic alters a citation, reject the transformation rather than silently changing it.
  const preserved=originalCites.every(c=>out.includes(c));if(!preserved)out=t;
- return {type:"humanizer",original:t,improved:out,mode,originalWords:count(t),improvedWords:count(out),citationsPreserved:preserved,changed:out!==t,notes:"Rule-based clarity editing (not an AI rewrite). Review wording before submitting. No detector-evasion claim. No facts or citations generated.",timestamp:now()};
+ return {type:"humanizer",original:t,improved:out,mode,originalWords:count(t),improvedWords:count(out),citationsPreserved:preserved,changed:out!==t,notes:"This editor uses rules for clarity and spacing. Review the wording before submitting.",timestamp:now()};
 }
 function study(t,tool,mode,question){
  const ss=sentences(t),terms=words(t).filter(w=>w.length>=5),freq=Object.create(null);terms.forEach(w=>freq[w]=(freq[w]||0)+1);
@@ -107,7 +112,7 @@ async function runApi(request,env){
  if(path==="/api/documents"&&method==="POST"){
  const content=clean(body.content,180000),name=clean(body.name,160),format=clean(body.format,12);
  if(String(body.content).length>180000)return json({error:"Save documents of up to 180,000 characters."},413);
- if(!content||!name||!["TXT","PDF","DOCX","TEXT"].includes(format))return json({error:"A supported document and extracted text are required."},400);
+ if(!content||!name||!["TXT","PDF","DOC","DOCX","TEXT"].includes(format))return json({error:"A supported document and extracted text are required."},400);
  const id=uid();await write("INSERT INTO documents VALUES (?,?,?,?,?,?,?,?)",id,owner,name,clean(body.category,50)||"Other",format,content,now(),now());return json({id});
  }
  if(path.startsWith("/api/documents/")){
@@ -122,15 +127,18 @@ async function runApi(request,env){
  const recent=await one("SELECT COUNT(*) AS n FROM reports WHERE owner=? AND created>?",owner,new Date(Date.now()-60000).toISOString());
  if(recent.n>=20)return json({error:"Analysis limit reached. Please wait a minute."},429);
  let result;
- if(kind==="detector"){let source=[];if(clean(body.source))source.push({name:"Provided comparison text",content:clean(body.source,100000)});if(body.useLibrary){const rows=await all("SELECT id,name,content FROM documents WHERE owner=? AND id<>? ORDER BY updated DESC LIMIT 8",owner,body.documentId||"");source.push(...rows)}const lookup=clean(body.query,180)?await discover(body.query):null;
+ if(["detector","checker"].includes(kind)&&count(t)<5)return json({error:"Enter at least five words to run a check."},400);
+ if(kind==="checker"){let source=[];if(clean(body.source)&&count(body.source)<5)return json({error:"Use at least five words in the comparison source."},400);if(clean(body.source))source.push({name:"Provided comparison text",content:clean(body.source,100000)});if(body.useLibrary){const rows=await all("SELECT id,name,content FROM documents WHERE owner=? AND id<>? ORDER BY updated DESC LIMIT 8",owner,body.documentId||"");source.push(...rows)}const lookup=clean(body.query,180)?await discover(body.query):null;
  if(lookup)source.push(...lookup.sources);
+ source=source.filter(s=>count(s.content)>=5);
  result=investigate(t,source);if(lookup)result.coverage=lookup.status+" "+result.coverage}
- if(kind==="checker")result=await checker(t,body.mode);
+ if(kind==="detector")result=detectStyle(t);
  if(kind==="humanizer")result=improve(t,clean(body.mode,40)||"Academic");
  if(kind==="study")result=study(t,clean(body.tool,50)||"AI Summarizer",clean(body.mode,40)||"Short",clean(body.question,200));
+ if(result.analysis==="similarity"&&result.direct===null)return json(result);
  if(JSON.stringify(result).length>460000)return json({error:"This report is too large. Split the text into smaller sections."},413);
  const id=uid(),docId=body.documentId&&(await one("SELECT id FROM documents WHERE id=? AND owner=?",body.documentId,owner))?body.documentId:null;
- await write("INSERT INTO reports VALUES (?,?,?,?,?,?,?,0)",id,owner,clean(body.name,160)||({detector:"Similarity investigation",checker:"Reference verification",humanizer:"Writing improvement",study:body.tool||"Study session"}[kind]),kind,docId,JSON.stringify(result),now());return json({id,...result});
+ await write("INSERT INTO reports VALUES (?,?,?,?,?,?,?,0)",id,owner,clean(body.name,160)||({detector:"AI detection report",checker:"Plagiarism verification",humanizer:"Writing improvement",study:body.tool||"Study session"}[kind]),kind,docId,JSON.stringify(result),now());return json({id,...result});
  }
  if(path.startsWith("/api/reports/")){
  const id=path.split("/").pop();if(method==="DELETE"){await write("DELETE FROM reports WHERE id=? AND owner=?",id,owner);return json({ok:true})}
