@@ -16,8 +16,7 @@ function stats(){
  return '<div class="stats">'+data.map(([k,i,l,n])=>'<div class="stat '+k+'"><div class="stat-icon">'+icon(i)+'</div><div><strong>'+(!loaded?"—":n)+'</strong><small>'+l+'</small></div></div>').join("")+'</div>';
 }
 function home(){
- const first=ws.user.name.split(/[\s@]/)[0]||"";
- const greeting=!loaded||!first||first==="Preview"?"Welcome back":"Welcome back, "+E(capitalize(first));
+ const greeting="“Trace the source. Find your voice.”";
  const rangeMenu='<select class="range" aria-label="Overview period" id="range">'+["All time","7 days","30 days","90 days"].map(v=>'<option value="'+v+'" '+(range===v?'selected':'')+'>'+(v==="All time"?v:"Last "+v)+'</option>').join("")+'</select>';
  return '<section class="hero"><div class="intro"><h1>'+greeting+'</h1><div class="tagline">Detect. Check. Humanize. Study.</div><p>Your intelligent academic workspace for originality, research and better writing.</p></div><div class="heroart">'+wave()+'</div></section>'+
  (loadError?'<div class="note" style="margin-bottom:15px">'+E(loadError)+' <button class="textbtn" data-action="retry">Retry</button></div>':'')+

@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {readFileSync as read} from "node:fs";
+const {proofread,citationScan}=new Function(read("worker/proof.js","utf8")+"\n"+read("worker/checker.js","utf8")+"\nspellWords=new Set("+JSON.stringify(read("worker/vendor/english.txt","utf8"))+".split('\\n'));return {proofread,citationScan}")();
+const sample="Teh  study ,found speling errors.Next they is testing (Smith 2021) and (Jones).\nReferences\nSmith, A. (2021). School testing.\nJones, P. (2023). Classroom review.";
+const edits=proofread(sample);
+assert.equal(edits.filter(e=>e.type==="Spacing").length,4);
+assert.equal(edits.filter(e=>e.type==="Spelling").length,2);
+assert.ok(edits.some(e=>e.before==="is"&&e.after==="are"));
+const c=citationScan(sample,null,"APA");assert.equal(c[0].after,"(Smith, 2021)");assert.equal(c[1].after,"(Jones, 2023)");
+assert.equal(citationScan(sample,null,"MLA")[0].after,"(Smith)");
+assert.equal(citationScan("A claim (Jones).\nReferences\nJones (2022).\nJones (2023).",null,"APA").length,0);
+console.log("PASS: spelling, spacing, grammar and citation corrections");

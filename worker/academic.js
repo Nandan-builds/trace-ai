@@ -79,7 +79,7 @@ function validateReview(payload,body){
 }
 async function discover(query){
  const q=clean(query,180);
- const endpoint="https://api.crossref.org/works?rows=8&select=DOI,title,abstract&filter=has-abstract:true&query.bibliographic="+encodeURIComponent(q);
+ const endpoint="https://api.crossref.org/works?rows=8&select=DOI,title,abstract,author,published&filter=has-abstract:true&query.bibliographic="+encodeURIComponent(q);
  try{
   const res=await fetch(endpoint,{headers:{accept:"application/json"},signal:AbortSignal.timeout(7000)});
   if(!res.ok)throw Error("Unavailable");
@@ -87,8 +87,8 @@ async function discover(query){
   const sources=rows.flatMap(m=>{
    if(!m.abstract||!m.DOI||!m.title?.[0])return [];
    const content=m.abstract.replace(/<[^>]+>/g," ").replace(/&amp;/g,"&").replace(/\s+/g," ").trim().slice(0,9000);
-   return content?[{name:clean(m.title[0],300),content,url:"https://doi.org/"+m.DOI,access:"Crossref · abstract only"}]:[];
+   return content?[{name:clean(m.title[0],300),author:clean(m.author?.[0]?.family,80),year:m.published?.["date-parts"]?.[0]?.[0],content,url:"https://doi.org/"+m.DOI,access:"Crossref · abstract only"}]:[];
   }).slice(0,5);
   return {sources,status:"Crossref returned "+sources.length+" accessible abstract(s) for “"+q+"”. Full articles were not searched."};
- }catch{return {sources:[],status:"Crossref abstract search was unavailable. No online sources were compared."}}
+ }catch{return {sources:[],status:"Crossref abstract search was unavailable. No Crossref sources were compared."}}
 }

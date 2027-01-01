@@ -7,6 +7,7 @@ function legend(){
  return '<div class="signalkey">'+["High","Medium","Low"].map(l=>'<span class="'+l.toLowerCase()+'"><i></i>'+l+'</span>').join("")+'</div>';
 }
 function readyPanel(k){
+ if(k==="checker")return checkerView(null);
  if(!editorMeta[k])return loadingResult();
  const [, ,ic,title,hint]=editorMeta[k];
  return '<h2>'+title+'</h2><div class="awaiting"><div class="emptyicon">'+icon(ic)+'</div><p>'+hint+'</p>'+(k==="detector"?legend():"")+'</div>';
@@ -15,16 +16,13 @@ function modulePage(k){
  const d=drafts[k]||(drafts[k]={useLibrary:true});
  const [sub,action,ic]=editorMeta[k];
  const options=k==="humanizer"?'<div class="modebar"><label for="mode">Writing mode</label>'+modeSelect(["Academic","Professional","Simple and Clear","Formal","Concise","Detailed Explanation","Research Paper Style"],d.mode||ws.preferences.writingStyle||"Academic")+'</div>':"";
- const compare=k==="checker"?'<section class="panel comparewith"><h2>Comparison sources</h2><p class="muted">Paste a source, use saved documents or find research abstracts.</p>'+
- '<textarea id="sourcetext" aria-label="Comparison source" placeholder="Paste source text to compare…">'+E(d.source||"")+'</textarea>'+
- '<label class="check"><input type="checkbox" id="use-library" '+(d.useLibrary!==false?"checked":"")+'>Use up to 8 recent documents ('+Math.min(8,ws.documents.filter(x=>x.id!==d.documentId).length)+' available)</label>'+
- '<input aria-label="Search research abstracts" id="research-query" class="full" maxlength="180" placeholder="Paper title or keywords (optional)" value="'+E(d.query||"")+'"><small>Only these keywords go to Crossref to find up to five abstracts.</small></section>':"";
+ if(k==="checker"){reportTab="All";ignoredCites.clear();changedReport=false;proofEdits=[]}
  const text='<div class="panel editor"><div class="panelhead"><h2><label for="maintext">Original text</label></h2><div class="controls"><button class="textbtn hidden" id="edit-text" data-action="edit-text">Edit text</button><button class="textbtn" data-action="clear-text">Clear</button></div></div>'+
  '<textarea id="maintext" aria-label="Original text" placeholder="Paste or type your text here…">'+E(d.text||"")+'</textarea><div id="annotated" tabindex="0" class="hidden" aria-label="Analyzed sentences"></div>'+options+
  '<div class="row editorfooter"><small id="wordcount">'+wc(d.text)+' words</small>'+btn(action,"analyze",ic)+'</div>'+
  drop()+librarySelect()+'<button class="textbtn" data-action="save-text">'+icon("folder")+' Save to My Documents</button></div>';
  const result='<section class="panel reportpanel" id="result" aria-live="polite">'+readyPanel(k)+'</section>';
- return header(titles[k],sub)+'<div class="editgrid '+k+'">'+text+'<div class="reportstack">'+compare+result+'</div></div>';
+ return header(titles[k],sub)+'<div class="editgrid '+k+'">'+text+'<div class="reportstack">'+result+(['checker','humanizer'].includes(k)?proofPanel():'')+'</div></div>';
 }
 let revision=0;
 function editText(){
@@ -32,7 +30,10 @@ function editText(){
  $("#annotated").classList.add("hidden");$("#edit-text").classList.add("hidden");$("#maintext").classList.remove("hidden");
 }
 function resetReport(){
- revision++;editText();
+ revision++;editText();if(page==="humanizer")queueProof();
+ if(page==='checker'){currentResult=null;changedReport=false;ignoredCites.clear();clearTimeout(window.citeTimer);
+  if($("#result .loader"))$("#result").innerHTML=checkerHead();
+  window.citeTimer=setTimeout(()=>{if(page==="checker"&&!currentResult&&!$("#result .loader"))drawChecker(null)},270);return}
  if(currentResult||$("#result .loader")||$("#result .note")){
   currentResult=null;if($("#result"))$("#result").innerHTML=readyPanel(page);
  }
@@ -85,6 +86,7 @@ function similarityReport(r){
 }
 function displayAnalysis(r,target,actions){
  const inline=target.id==="result";
+ if(inline&&r.analysis==="similarity"){changedReport=false;reportTab="All";ignoredCites.clear();drawChecker(r);return}
  let html=r.analysis==="style"?scoreReport(r,inline):r.analysis==="similarity"?similarityReport(r):
  '<h2>Improved text</h2><div class="excerpt revised">'+highlightChanges(r.original,r.improved)+'</div><div class="controls">'+btn("Copy text","copy-improved","copy")+btn("Use improved text","use-improved","edit","secondary")+btn("Restore original","restore-original","history","secondary")+'</div><p class="explanation">'+(r.changed?"Review the highlighted edits. ":"No changes suggested. ")+E(r.notes)+'</p>';
  target.innerHTML=html+(r.direct===null?"":'<div class="reportbuttons">'+actions+'</div>');

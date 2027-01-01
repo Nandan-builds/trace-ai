@@ -1,0 +1,36 @@
+.integrity-head,.integrity-head>div,.integrity-head .textbtn,.integrity-badges,.integrity-tabs,.proofrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.integrity-head,.proofrow{justify-content:space-between}
+.integrity-head .ico{width:16px;height:16px}
+.integrity-head .textbtn{padding:0;font-size:.82rem}
+.editgrid .integrity-head h2{font-size:1rem}
+.integrity-badges{margin:16px 0 14px}
+.integrity-badges span,.integrity-tabs button{padding:6px 10px;border-radius:40px;font-size:.83rem;font-weight:620}
+.integrity-badges span{color:#116344;background:#dcf5e8}
+.integrity-badges span:nth-child(2){color:#875204;background:#fff0c5}
+.integrity-badges span:nth-child(3){color:#245799;background:#e0edff}
+.integrity-tabs{gap:4px;padding-bottom:13px;border-bottom:1px solid var(--border)}
+.integrity-tabs button{color:var(--sub);background:var(--shade)}
+.integrity-tabs button[aria-pressed=true]{background:var(--soft);color:var(--primary)}
+.proofscore{margin:14px 0 0}.proofscore .matchtrack{margin:9px 0;height:7px}
+.proofscore details,.stale{font-size:.86rem;color:var(--sub);line-height:1.55}
+.proofscore summary{cursor:pointer;color:var(--primary);font-weight:600}
+.citationbox,.proofrow{margin-top:12px;padding:13px;border-radius:12px;border:1px solid var(--border);font-size:.89rem;line-height:1.55;overflow-wrap:anywhere}
+.proofrow{flex-wrap:nowrap;gap:12px}
+.proofrow small,.citationbox small{color:var(--sub);font-size:.82rem;font-weight:650}
+.proofrow .btn,.citationbox .btn{padding:7px 10px;font-size:.82rem}
+.citationbox .controls{margin-top:11px;gap:7px}
+.citationbox p{margin:5px 0}
+.correction-preview,.suggestion ins{color:var(--primary);font-weight:600;text-decoration:none}
+.suggestion{white-space:pre-wrap}.suggestion del{text-decoration-color:#df6064}
+.stale{margin-top:10px}
+.citationlist,#fix-list{max-height:470px;overflow:auto;scrollbar-width:thin}
+.corrections .explanation,.integrity-head~.explanation{margin-bottom:0}
+
+.topiccheck{display:flex;align-items:flex-start;gap:7px;font-size:.82rem;line-height:1.5;color:var(--sub);margin-top:12px}.topiccheck input{accent-color:var(--primary);margin-top:3px;flex-shrink:0}
+.toolsgrid.practice-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.practice-tabs .tool{min-width:0}
+.quizgroup .quizscore{font-weight:650;margin-bottom:14px}
+.quizgroup .quizrow{overflow-wrap:anywhere}
+@media(max-width:440px){.practice-tabs .tool{padding:12px}.practice-tabs .tool strong{font-size:.88rem}}
+
+.coverage-hint{display:block;margin:6px 0;color:var(--sub);line-height:1.45}

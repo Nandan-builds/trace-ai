@@ -50,11 +50,11 @@ function investigate(text,sources){
    runs++;
    if(evidence.length<10){
     const shown=Math.min(n,48);
-    evidence.push({index:i,exact:100,matched:n,passage:span(text,submitted,i,i+shown).slice(0,650),sourcePassage:span(src.content,tokens,Math.max(0,j-4),Math.min(sw.length,j+shown+4)).slice(0,750)});
+    evidence.push({offset:submitted[i].index,length:submitted[i+n-1].index+submitted[i+n-1][0].length-submitted[i].index,index:i,exact:100,matched:n,passage:span(text,submitted,i,i+shown).slice(0,650),sourcePassage:span(src.content,tokens,Math.max(0,j-4),Math.min(sw.length,j+shown+4)).slice(0,750)});
    }
    i+=n-4;
   }
-  out.push({title:src.name,matched:local.size,direct:Math.round(100*local.size/aw.length),runs,evidence,sourceId:src.id||null,url:src.url||null,access:src.access||(src.id?"Saved document":"Pasted text")});
+  out.push({title:src.name,author:src.author,year:src.year,matched:local.size,direct:Math.round(100*local.size/aw.length),runs,evidence,sourceId:src.id||null,url:src.url||null,access:src.access||(src.id?"Saved document":"Pasted text")});
  }
  return {type:"checker",analysis:"similarity",words:aw.length,matched:hit.size,direct:out.length?Math.round(100*hit.size/aw.length):null,sources:out.sort((a,b)=>b.matched-a.matched),
  coverage:"Compared only the listed sources. Up to 10 excerpts per source are shown.",
@@ -83,11 +83,6 @@ function study(t,tool,mode,question){
  const take=mode==="Detailed"||mode==="Chapter-wise"?9:mode==="Short"?3:5;
  const key=ranked.slice(0,take).sort((a,b)=>a.i-b.i).map(x=>x.s);
  const result={type:"study",tool,mode,words:count(t),timestamp:now(),notes:"Extractive tools use the supplied text only. No generative model is connected."};
- if(tool==="Flashcards"||tool==="Quiz Generator"){
-  const cards=ranked.filter(x=>count(x.s)>5).slice(0,8).map(x=>{let w=words(x.s).filter(w=>w.length>5).sort((a,b)=>(freq[b]||0)-(freq[a]||0))[0];if(!w)return null;return {front:x.s.replace(new RegExp("\\b"+w+"\\b","i"),"_____"),back:w,excerpt:x.s,known:false}}).filter(Boolean);
-  if(tool==="Quiz Generator")return {...result,questions:quizFrom(cards,mode,terms)};
-  return {...result,cards,known:[]}
- }
  if(tool==="PDF Chat"||tool==="Topic Explainer"){const q=words(question).filter(w=>w.length>2&&!["how","does","the","what","where","when","why","are","can","you","this","which","with"].includes(w));const best=ss.map(s=>({s,score:q.filter(w=>words(s).includes(w)).length})).sort((a,b)=>b.score-a.score).filter(x=>x.score>0).slice(0,mode==="Beginner"?2:mode==="Advanced"?7:4);return {...result,lines:best.map(x=>x.s),notes:"Relevant excerpts only; not a generated answer. Page numbers unavailable for pasted or extracted text."}}
  if(tool==="Notes Generator"||mode==="Chapter-wise")return {...result,sections:structuredNotes(t,mode)};
  if(tool==="Utilities")return {...result,characters:t.length,readingMinutes:Math.ceil(count(t)/200),sentences:ss.length,lines:[]};
@@ -128,14 +123,15 @@ async function runApi(request,env){
  if(recent.n>=20)return json({error:"Analysis limit reached. Please wait a minute."},429);
  let result;
  if(["detector","checker"].includes(kind)&&count(t)<5)return json({error:"Enter at least five words to run a check."},400);
- if(kind==="checker"){let source=[];if(clean(body.source)&&count(body.source)<5)return json({error:"Use at least five words in the comparison source."},400);if(clean(body.source))source.push({name:"Provided comparison text",content:clean(body.source,100000)});if(body.useLibrary){const rows=await all("SELECT id,name,content FROM documents WHERE owner=? AND id<>? ORDER BY updated DESC LIMIT 8",owner,body.documentId||"");source.push(...rows)}const lookup=clean(body.query,180)?await discover(body.query):null;
- if(lookup)source.push(...lookup.sources);
- source=source.filter(s=>count(s.content)>=5);
- result=investigate(t,source);if(lookup)result.coverage=lookup.status+" "+result.coverage}
+ if(kind==="checker"){let source=[];if(clean(body.source)&&count(body.source)<5)return json({error:"Use at least five words in the comparison source."},400);if(clean(body.source))source.push({name:"Provided comparison text",content:clean(body.source,100000)});if(body.useLibrary){const rows=await all("SELECT id,name,content FROM documents WHERE owner=? AND id<>? ORDER BY updated DESC LIMIT 8",owner,body.documentId||"");source.push(...rows)}result=await checkSources(t,body,source)}
  if(kind==="detector")result=detectStyle(t);
  if(kind==="humanizer")result=improve(t,clean(body.mode,40)||"Academic");
- if(kind==="study")result=study(t,clean(body.tool,50)||"AI Summarizer",clean(body.mode,40)||"Short",clean(body.question,200));
- if(result.analysis==="similarity"&&result.direct===null)return json(result);
+ if(kind==="study"){
+  const tool=clean(body.tool,50)||"Flashcards";
+  result=["Flashcards","Quiz Generator"].includes(tool)?practice(t,tool,clean(body.mode,40)||"Multiple choice",body.size):study(t,tool,clean(body.mode,40)||"Short",clean(body.question,200));
+  if(!result)return json({error:"Add some words or numbers to generate a practice set."},400);
+ }
+
  if(JSON.stringify(result).length>460000)return json({error:"This report is too large. Split the text into smaller sections."},413);
  const id=uid(),docId=body.documentId&&(await one("SELECT id FROM documents WHERE id=? AND owner=?",body.documentId,owner))?body.documentId:null;
  await write("INSERT INTO reports VALUES (?,?,?,?,?,?,?,0)",id,owner,clean(body.name,160)||({detector:"AI detection report",checker:"Plagiarism verification",humanizer:"Writing improvement",study:body.tool||"Study session"}[kind]),kind,docId,JSON.stringify(result),now());return json({id,...result});
